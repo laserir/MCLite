@@ -1,6 +1,7 @@
 #include "CompanionService.h"
 #include "util/log.h"
 #include "CompanionProtocol.h"
+#include "CompanionNoopSetters.h"
 
 #include "../config/ConfigManager.h"
 #include "../config/defaults.h"
@@ -133,6 +134,8 @@ void CompanionService::handleFrame(size_t len) {
         case CMD_SET_RADIO_TX_POWER: cmdSetTxPower(len);    break;
         case CMD_SET_DEVICE_PIN:   cmdSetDevicePin(len);    break;
         case CMD_SET_PATH_HASH_MODE: cmdSetPathHashMode(len); break;
+        case CMD_SET_ADVERT_LATLON:  cmdSetAdvertLatLon(len);  break;
+        case CMD_SET_OTHER_PARAMS:   cmdSetOtherParams(len);   break;
         case CMD_SET_DEFAULT_FLOOD_SCOPE: cmdSetDefaultFloodScope(len); break;
         case CMD_GET_DEFAULT_FLOOD_SCOPE: cmdGetDefaultFloodScope();    break;
         case CMD_SET_FLOOD_SCOPE_KEY: cmdSetFloodScopeKey(len);  break;
@@ -173,14 +176,17 @@ void CompanionService::cmdAppStart(size_t len) {
     _out[i++] = (uint8_t)LORA_TX_POWER;          // max TX power
     memcpy(&_out[i], pubkey, PUB_KEY_SIZE); i += PUB_KEY_SIZE;
 
-    int32_t lat = 0, lon = 0;                    // MCLite does not advertise location
+    // These values must match what CMD_SET_ADVERT_LATLON / CMD_SET_OTHER_PARAMS accept as a
+    // no-op (CompanionNoopSetters.h), or the app's Settings save fails again (#55).
+    namespace si = companion_selfinfo;
+    int32_t lat = si::ADV_LAT, lon = si::ADV_LON;   // MCLite does not report a fixed location
     memcpy(&_out[i], &lat, 4); i += 4;
     memcpy(&_out[i], &lon, 4); i += 4;
 
-    _out[i++] = 0;   // multi_acks (v7+)
-    _out[i++] = 0;   // advert_loc_policy
-    _out[i++] = 0;   // telemetry mode bits (v5+)
-    _out[i++] = 1;   // manual_add_contacts (MCLite manages contacts via config)
+    _out[i++] = si::MULTI_ACKS;          // multi_acks (v7+)
+    _out[i++] = si::ADVERT_LOC_POLICY;   // advert_loc_policy
+    _out[i++] = si::TELEMETRY_MODES;     // telemetry mode bits (v5+)
+    _out[i++] = si::MANUAL_ADD;          // manual_add_contacts (MCLite manages contacts via config)
 
     uint32_t freq = (uint32_t)(radio.frequency * 1000.0f);   // kHz
     memcpy(&_out[i], &freq, 4); i += 4;
@@ -1066,6 +1072,24 @@ void CompanionService::cmdSetDevicePin(size_t len) {
     if (!ConfigManager::instance().save()) { ble.pin = prev; writeErr(ERR_CODE_FILE_IO_ERROR); return; }
     _rebootAtMs = millis() + REBOOT_DELAY_MS;
     writeOK();
+}
+
+// CMD_SET_ADVERT_LATLON / CMD_SET_OTHER_PARAMS -> OK when unchanged, else UNSUPPORTED_CMD.
+// The app's Settings save re-sends both every time and aborts at the first error, which
+// blocked the setters MCLite does support (#55). Writing back what SELF_INFO reported
+// changes nothing, so it needs no settings gate; a real change is still refused by design.
+void CompanionService::cmdSetAdvertLatLon(size_t len) {
+    if (len < 9) { writeErr(ERR_CODE_ILLEGAL_ARG); return; }
+    if (isNoopSetAdvertLatLon(_cmd, len)) { writeOK(); return; }
+    LOGF("[Companion] SET_ADVERT_LATLON refused (location comes from GPS)\n");
+    writeErr(ERR_CODE_UNSUPPORTED_CMD);
+}
+
+void CompanionService::cmdSetOtherParams(size_t len) {
+    if (len < 2) { writeErr(ERR_CODE_ILLEGAL_ARG); return; }
+    if (isNoopSetOtherParams(_cmd, len)) { writeOK(); return; }
+    LOGF("[Companion] SET_OTHER_PARAMS refused (manual-add / per-contact telemetry are fixed)\n");
+    writeErr(ERR_CODE_UNSUPPORTED_CMD);
 }
 
 // CMD_SET_PATH_HASH_MODE -> OK/ERR. [1]=0 (reserved), [2]=mode (0/1/2 -> 1/2/3 bytes/hop).

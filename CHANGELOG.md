@@ -15,6 +15,14 @@ Targets: **T-Deck Plus** (`mclite-vX.Y.Z.bin`) and **T-Watch Ultra** (`mclite-wa
   This is display only: the T-Deck keyboard still types ASCII, so you can read these letters but not type them
   on the device (#53, reported by @jwcatGIT, who also sent the first working patch).
 
+### Fixed
+- **Saving Settings from the companion app works again.** The MeshCore app's Settings save sends every
+  field, including the advert location, even when you only changed the name or radio settings. MCLite takes
+  its location from GPS and refused that field, and the app then stopped with "Latitude/Longitude:
+  Unsupported Command", so nothing else was saved either. MCLite now accepts the location and the other
+  device-managed options when they are unchanged, so the rest of the save goes through. Actually changing
+  them from the app is still refused, as before (#55, reported by @GregIthaca).
+
 ### Changed
 - **New advice in the README on getting map tiles.** The README used to recommend a tile downloader that
   bulk-downloads from OpenStreetMap's public tile servers. That breaks OSM's tile usage policy, and OSM now
