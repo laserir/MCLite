@@ -11,6 +11,18 @@ SDCard& SDCard::instance() {
     return inst;
 }
 
+// SD SPI clock. 25 MHz was unreliable on some SDHC cards (#54): one Lexar 32 GB card
+// failed to mount, and a Gigastone 8 GB card mounted and wrote config.json correctly but
+// read it back garbled in the same boot. Reads fail first at high clocks because the SD
+// pins go through the ESP32-S3 GPIO matrix (not the fast IOMUX SPI pins) and, on the
+// T-Deck, share the bus with the display and LoRa. 10 MHz leaves margin; 4 MHz is a
+// last-resort retry when a card won't mount at all.
+static constexpr uint32_t SD_FREQ_HZ          = 10000000;
+static constexpr uint32_t SD_FREQ_FALLBACK_HZ =  4000000;
+// SD.begin's 5th argument is the max number of simultaneously open files (not a retry
+// count). MCLite never holds two SD files open at once.
+static constexpr uint8_t  SD_MAX_OPEN_FILES   = 1;
+
 bool SDCard::init() {
 #ifdef PLATFORM_TDECK
     // T-Deck shares SPI between display, SD, LoRa — deassert TFT + LoRa CS
@@ -20,18 +32,27 @@ bool SDCard::init() {
     digitalWrite(TDECK_TFT_CS, HIGH);
 
     SPI.begin(TDECK_SPI_SCK, TDECK_SPI_MISO, TDECK_SPI_MOSI, TDECK_SD_CS);
-    // 25MHz SPI, max 1 retry (reduces timeout when no card inserted)
-    _mounted = SD.begin(TDECK_SD_CS, SPI, 25000000, "/sd", 1);
+    const uint8_t cs = TDECK_SD_CS;
 #elif defined(PLATFORM_TWATCH)
     // T-Watch's display is on a separate QSPI bus — only LoRa shares SPI
     pinMode(TWATCH_LORA_CS, OUTPUT);
     digitalWrite(TWATCH_LORA_CS, HIGH);
 
     SPI.begin(TWATCH_SPI_SCK, TWATCH_SPI_MISO, TWATCH_SPI_MOSI, TWATCH_SD_CS);
-    _mounted = SD.begin(TWATCH_SD_CS, SPI, 25000000, "/sd", 1);
+    const uint8_t cs = TWATCH_SD_CS;
 #endif
+    uint32_t freq = SD_FREQ_HZ;
+    _mounted = SD.begin(cs, SPI, freq, "/sd", SD_MAX_OPEN_FILES);
+    if (!_mounted) {
+        SD.end();
+        freq = SD_FREQ_FALLBACK_HZ;
+        LOGF("[SD] Mount failed at %lu Hz, retrying at %lu Hz\n",
+             (unsigned long)SD_FREQ_HZ, (unsigned long)freq);
+        _mounted = SD.begin(cs, SPI, freq, "/sd", SD_MAX_OPEN_FILES);
+    }
     if (_mounted) {
-        LOGF("[SD] Mounted, size: %lluMB\n", SD.totalBytes() / (1024 * 1024));
+        LOGF("[SD] Mounted at %lu Hz, type %u, size: %lluMB\n",
+             (unsigned long)freq, (unsigned)SD.cardType(), SD.totalBytes() / (1024 * 1024));
     } else {
         LOGLN("[SD] Mount failed");
     }

@@ -22,6 +22,10 @@ Targets: **T-Deck Plus** (`mclite-vX.Y.Z.bin`) and **T-Watch Ultra** (`mclite-wa
   Unsupported Command", so nothing else was saved either. MCLite now accepts the location and the other
   device-managed options when they are unchanged, so the rest of the save goes through. Actually changing
   them from the app is still refused, as before (#55, reported by @GregIthaca).
+- **More SD cards work.** Some SDHC cards weren't recognised ("No SD Card"), or MCLite wrote a fresh
+  config.json and then reported it as corrupt. Reading the card at 25 MHz was too fast for them. The card is
+  now read at 10 MHz, and if it still won't mount MCLite tries again at 4 MHz. Map tiles and message history
+  load slightly slower as a result (#54, reported by @GregIthaca).
 
 ### Changed
 - **New advice in the README on getting map tiles.** The README used to recommend a tile downloader that
