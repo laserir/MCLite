@@ -15,6 +15,11 @@ Targets: **T-Deck Plus** (`mclite-vX.Y.Z.bin`) and **T-Watch Ultra** (`mclite-wa
   This is display only: the T-Deck keyboard still types ASCII, so you can read these letters but not type them
   on the device (#53, reported by @jwcatGIT, who also sent the first working patch).
 
+### Changed
+- **New advice in the README on getting map tiles.** The README used to recommend a tile downloader that
+  bulk-downloads from OpenStreetMap's public tile servers. That breaks OSM's tile usage policy, and OSM now
+  blocks it. The Map tiles section now just lists where to get tiles instead (#56, reported by @uabdad).
+
 ## [0.4.5] — 2026-10-05
 
 ### Fixed
