@@ -49,10 +49,13 @@
 //     region string (cfg.radio.scope) when the key matches the name's derived key (public
 //     '#'-region); reboots to apply. CMD_GET_DEFAULT_FLOOD_SCOPE reads it back.
 //   - CMD_SET_FLOOD_SCOPE_KEY — session-only flood-scope override (raw key); live, not persisted.
+// Refused unless unchanged: SET_ADVERT_LATLON(14) [GPS-based location] and SET_OTHER_PARAMS(38)
+//   [fixed manual-add + per-contact telemetry] reply OK when they write back exactly what
+//   SELF_INFO reported, because the app's Settings save re-sends them every time (#55). Any real
+//   change gets UNSUPPORTED_CMD. See CompanionNoopSetters.h.
 // Deliberately rejected (fall through to UNSUPPORTED_CMD), conflicting with MCLite's design:
-//   SET_ADVERT_LATLON(14) [GPS-based location], SET_TUNING_PARAMS(21), SET_OTHER_PARAMS(38) +
-//   SET_AUTOADD_CONFIG(58/59) [fixed manual-add + per-contact telemetry], EXPORT/IMPORT_PRIVATE_KEY
-//   (23/24), FACTORY_RESET(51), repeater/custom-vars, signing, raw datagrams. See companion-commands.md.
+//   SET_TUNING_PARAMS(21), SET_AUTOADD_CONFIG(58/59), EXPORT/IMPORT_PRIVATE_KEY (23/24),
+//   FACTORY_RESET(51), repeater/custom-vars, signing, raw datagrams. See companion-commands.md.
 
 #include <helpers/BaseSerialInterface.h>   // MAX_FRAME_SIZE (172)
 
@@ -90,6 +93,9 @@ enum : uint8_t {
     CMD_SET_RADIO_TX_POWER     = 12,  // [1]=int8 dBm
     CMD_SET_DEVICE_PIN         = 37,  // [1..4]=u32 PIN (0 or 100000-999999; 0 = regenerate)
     CMD_SET_PATH_HASH_MODE     = 61,  // [1]=0 (reserved) [2]=mode (0/1/2 -> 1/2/3 bytes per hop)
+    // Refused by design, but accepted as a no-op when unchanged (#55; CompanionNoopSetters.h)
+    CMD_SET_ADVERT_LATLON      = 14,  // [1..4]=lat i32 [5..8]=lon i32 [9..12]=alt (opt)
+    CMD_SET_OTHER_PARAMS       = 38,  // [1]=manual_add [2]=telemetry bits [3]=loc policy [4]=multi_acks (opt)
     CMD_SET_FLOOD_SCOPE_KEY    = 54,  // [1]=0 [2..17]=16-byte key (absent=null); [1]=1 = explicit un-scoped (ver12+); session-only
     // The app's "Discover Nodes / Discover Repeaters". [1] carries flags with the
     // high bit set; the rest is opaque payload we pass straight through. Sends a
