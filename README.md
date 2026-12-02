@@ -398,9 +398,7 @@ If you want a visual map view (the **map button** in a chat header, or a contact
 
 This is the same layout used by MeshCore's official T-Deck firmware, so any existing tile pack works unchanged. Zoom levels are auto-detected from the folder names present.
 
-**Getting tiles**: [map-tiles-downloader](https://github.com/tekk/map-tiles-downloader) is a terminal tool (TUI) that produces exactly this layout -- pick a country/region, zoom range, tile source, and export.
-
-Region codes in that tool are GeoNames admin1 codes, not the local administrative numbers you may be familiar with. For Germany, a few common ones: `02` = Bayern, `04` = Hamburg, `07` = Nordrhein-Westfalen, `16` = Berlin. Check the [GeoNames admin1 codes list](https://download.geonames.org/export/dump/admin1CodesASCII.txt) for other countries.
+**Getting tiles**: MCLite doesn't ship or download tiles. Render your own from OpenStreetMap data (for example a [Geofabrik](https://download.geofabrik.de/) extract rendered with [QGIS](https://qgis.org/)), use a tile provider whose terms allow offline use, or reuse a pack made for MeshCore's T-Deck firmware. Please don't bulk-download from the public OpenStreetMap tile servers: their [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) forbids it, and they block tools that try.
 
 ### Updating the firmware (on-device, no USB)
 
