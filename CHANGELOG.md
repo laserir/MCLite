@@ -26,6 +26,11 @@ Targets: **T-Deck Plus** (`mclite-vX.Y.Z.bin`) and **T-Watch Ultra** (`mclite-wa
   freshly written config.json was reported as corrupt. The SD library mishandles the end of a multi-sector
   read on those cards; MCLite now reads the card one sector at a time. One Lexar 32 GB card still isn't
   recognised at all and is listed as unsupported in the README (#54, reported by @GregIthaca).
+- **Companion mode stays on after the app reboots the device.** Changing radio settings, TX power, the BLE
+  PIN, path-hash mode or region from the app restarts the device, and it used to come back with companion
+  mode off, so you had to switch Bluetooth companion on again before the app could reconnect. It now resumes
+  the same companion connection (Bluetooth, WiFi or USB). A normal power-on still starts with companion mode
+  off (#63, reported by @GregIthaca).
 
 ### Changed
 - **New advice in the README on getting map tiles.** The README used to recommend a tile downloader that

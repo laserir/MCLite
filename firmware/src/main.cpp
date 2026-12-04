@@ -107,6 +107,8 @@ void setup() {
             LOGLN("[Boot] Config corrupt — using defaults");
         }
     }
+    // Resume the companion transport if the app's last command rebooted us.
+    if (configResult == ConfigManager::LOAD_OK) CompanionService::instance().restoreAfterReboot();
 
     // Apply config-dependent settings
     const auto& cfg = ConfigManager::instance().config();
