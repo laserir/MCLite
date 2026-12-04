@@ -44,6 +44,12 @@ public:
     void setBleCompanionEnabled(bool on)  { _bleWanted = on;  if (on) { _wifiWanted = false; _usbWanted = false; } }
     bool bleCompanionEnabled() const { return _bleWanted; }
 
+    // Companion mode survives the reboots the companion app itself causes (settings that
+    // apply at boot, CMD_REBOOT). The active transport is noted in RTC memory just before
+    // the restart and restored here on the next boot; a power-on or any other reset
+    // starts with companion off as usual. Call once at boot after the config is loaded.
+    void restoreAfterReboot();
+
     // The BLE pairing PIN — generates + persists a random 6-digit one on first
     // use (config.json `ble.pin`). Shown on the BLE screen for the phone to enter.
     uint32_t ensureBlePin();

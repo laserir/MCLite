@@ -20,6 +20,8 @@
 #include <helpers/ContactInfo.h>
 #include <SD.h>
 #include <esp_random.h>
+#include <esp_system.h>   // esp_reset_reason
+#include <esp_attr.h>     // RTC_NOINIT_ATTR
 #include <cstring>
 
 namespace mclite {
@@ -80,10 +82,39 @@ uint32_t CompanionService::ensureBlePin() {
     return cfg.ble.pin;
 }
 
+// Companion transport to resume after a companion-triggered reboot. RTC_NOINIT memory
+// survives a software reset but not a power cycle; the magic guards against garbage.
+static constexpr uint32_t COMPANION_REBOOT_MAGIC = 0x4D434331;   // "MCC1"
+enum : uint8_t { RESUME_NONE = 0, RESUME_WIFI = 1, RESUME_USB = 2, RESUME_BLE = 3 };
+RTC_NOINIT_ATTR static uint32_t s_resumeMagic;
+RTC_NOINIT_ATTR static uint8_t  s_resumeTransport;
+
+void CompanionService::restoreAfterReboot() {
+    const bool valid = s_resumeMagic == COMPANION_REBOOT_MAGIC &&
+                       esp_reset_reason() == ESP_RST_SW;
+    const uint8_t t = s_resumeTransport;
+    s_resumeMagic = 0;                       // one-shot
+    s_resumeTransport = RESUME_NONE;
+    if (!valid || !ConfigManager::instance().config().permissions.companion) return;
+    switch (t) {
+        case RESUME_WIFI: setWifiCompanionEnabled(true); break;
+        case RESUME_USB:  setUsbCompanionEnabled(true);  break;
+        case RESUME_BLE:  setBleCompanionEnabled(true);  break;
+        default: return;
+    }
+    LOGF("[Companion] Resuming companion mode %u after app-triggered reboot\n", (unsigned)t);
+}
+
 void CompanionService::loop() {
     // Deferred reboot to apply a config-mutating command (e.g. CMD_SET_CHANNEL).
     // Checked before the _iface guard so it fires even if the transport has closed.
-    if (_rebootAtMs && (int32_t)(millis() - _rebootAtMs) >= 0) { delay(50); ESP.restart(); }
+    if (_rebootAtMs && (int32_t)(millis() - _rebootAtMs) >= 0) {
+        s_resumeTransport = _bleWanted ? RESUME_BLE : _usbWanted ? RESUME_USB
+                          : _wifiWanted ? RESUME_WIFI : RESUME_NONE;
+        s_resumeMagic = COMPANION_REBOOT_MAGIC;
+        delay(50);
+        ESP.restart();
+    }
 
     if (!_iface) return;
 
