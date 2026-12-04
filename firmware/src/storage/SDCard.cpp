@@ -3,7 +3,6 @@
 #include "hal/boards/board.h"
 #include <SPI.h>
 #include <Arduino.h>
-#include <driver/gpio.h>
 
 // FatFs disk-I/O layer (ESP-IDF) and the Arduino SD library's own sector driver.
 extern "C" {
@@ -31,10 +30,9 @@ namespace mclite {
 //    read that splits multi-sector requests into single-sector reads, which never send
 //    STOP_TRANSMISSION. Writes are untouched (they end with a stop token, not a command).
 //
-// 2. Cards that don't answer the first reset command (CMD0) at all (a Lexar 32 GB SDHC).
-//    The cause isn't known yet, so a failed mount retries once with the usual suspects
-//    addressed: pull-up on MISO, extra wake-up clocks with CS high, a longer settle delay
-//    and a slow clock. Each step is logged so a serial log tells us what helped.
+// 2. Known unsupported: a Lexar 32 GB SDHC never answers the first reset command (CMD0),
+//    sent at the 400 kHz init clock. A retry with a MISO pull-up, wake-up clocks, a longer
+//    settle and 4 MHz didn't help either, so there is no workaround here (README lists it).
 
 static DRESULT sdReadSingleSectors(uint8_t pdrv, uint8_t* buffer, DWORD sector, UINT count) {
     for (UINT i = 0; i < count; i++) {
@@ -61,7 +59,6 @@ static uint8_t nextFreeDrive() {
 }
 
 static constexpr uint32_t SD_FREQ_HZ          = 25000000;
-static constexpr uint32_t SD_FREQ_RECOVERY_HZ =  4000000;
 // SD.begin's 5th argument is the max number of simultaneously open files (not a retry
 // count). MCLite never holds two SD files open at once.
 static constexpr uint8_t  SD_MAX_OPEN_FILES   = 1;
@@ -80,32 +77,17 @@ bool SDCard::init() {
     digitalWrite(TDECK_TFT_CS, HIGH);
 
     SPI.begin(TDECK_SPI_SCK, TDECK_SPI_MISO, TDECK_SPI_MOSI, TDECK_SD_CS);
-    const uint8_t cs = TDECK_SD_CS, miso = TDECK_SPI_MISO;
+    const uint8_t cs = TDECK_SD_CS;
 #elif defined(PLATFORM_TWATCH)
     // T-Watch's display is on a separate QSPI bus — only LoRa shares SPI
     pinMode(TWATCH_LORA_CS, OUTPUT);
     digitalWrite(TWATCH_LORA_CS, HIGH);
 
     SPI.begin(TWATCH_SPI_SCK, TWATCH_SPI_MISO, TWATCH_SPI_MOSI, TWATCH_SD_CS);
-    const uint8_t cs = TWATCH_SD_CS, miso = TWATCH_SPI_MISO;
+    const uint8_t cs = TWATCH_SD_CS;
 #endif
-    uint32_t freq = SD_FREQ_HZ;
-    uint8_t pdrv = nextFreeDrive();
-    _mounted = SD.begin(cs, SPI, freq, "/sd", SD_MAX_OPEN_FILES);
-
-    if (!_mounted) {
-        LOGLN("[SD] Mount failed, retrying with MISO pull-up + wake-up clocks + 4 MHz");
-        SD.end();
-        gpio_pullup_en((gpio_num_t)miso);          // pad pull-up only; keeps the SPI routing
-        digitalWrite(cs, HIGH);
-        SPI.beginTransaction(SPISettings(400000, MSBFIRST, SPI_MODE0));
-        for (int i = 0; i < 20; i++) SPI.transfer(0xFF);   // 160 clocks with CS high
-        SPI.endTransaction();
-        delay(250);
-        freq = SD_FREQ_RECOVERY_HZ;
-        pdrv = nextFreeDrive();
-        _mounted = SD.begin(cs, SPI, freq, "/sd", SD_MAX_OPEN_FILES);
-    }
+    const uint8_t pdrv = nextFreeDrive();
+    _mounted = SD.begin(cs, SPI, SD_FREQ_HZ, "/sd", SD_MAX_OPEN_FILES);
 
     if (_mounted) {
         if (pdrv != 0xFF) {
@@ -114,8 +96,8 @@ bool SDCard::init() {
         } else {
             LOGLN("[SD] WARN: drive unknown, multi-sector reads left on");
         }
-        LOGF("[SD] Mounted at %lu Hz, type %u, size: %lluMB\n",
-             (unsigned long)freq, (unsigned)SD.cardType(), SD.totalBytes() / (1024 * 1024));
+        LOGF("[SD] Mounted, type %u, size: %lluMB\n",
+             (unsigned)SD.cardType(), SD.totalBytes() / (1024 * 1024));
     } else {
         LOGLN("[SD] Mount failed");
     }

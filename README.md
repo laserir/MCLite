@@ -146,6 +146,8 @@ To set up a group: use **Fleet Mode** in the Setup Wizard. Add a device for each
 3. The device is immediately functional -- you can send and receive on both channels
 4. To add contacts, channels, or change settings (language, radio preset, etc.): open the Config Tool, click **Import** to load the auto-created `config.json` from your SD card, make your changes, click **Export**, and copy the updated file back to the SD card
 
+**SD card compatibility**: use a FAT32-formatted card of 32 GB or less. Larger cards usually come as exFAT, which MCLite can't read, so reformat them as FAT32. Most cards work, but a few don't. If the device shows "No SD Card" with a card inserted, try a different brand. Known not to work: Lexar 32 GB microSDHC ([#54](https://github.com/laserir/MCLite/issues/54)).
+
 <details>
 <summary><strong>Example config.json</strong> (click to expand)</summary>
 
