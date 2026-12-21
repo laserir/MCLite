@@ -7,6 +7,15 @@ Targets: **T-Deck Plus** (`mclite-vX.Y.Z.bin`) and **T-Watch Ultra** (`mclite-wa
 
 ## [Unreleased]
 
+### Changed
+- **T-Watch: larger keys when writing a message.** The chat keyboard now has at most 10 keys per row instead of
+  12, and typing uses the full screen: the status bar and clock step aside until you send or close the keyboard.
+  All numbers and symbols are on one page under `1#`, which also gains `.`, `,`, `-`, `_`, `:`, `~` and `^`. The
+  PIN, WiFi and Settings keyboards keep their layout (#65, suggested by @Meshy-McMesh-Face).
+- **The on-screen keyboards and the emoji button follow the theme.** The T-Watch keyboards were always dark grey
+  and the emoji button always yellow, which stood out most in Amber. The emoji button changes on the T-Deck too;
+  emoji in messages and in the picker keep their colours.
+
 ### Fixed
 - **The WiFi switch now tells you what to do when no network is saved.** It turned itself back off with "No
   networks found", even with networks listed right below it. It now asks you to select one from the list, and

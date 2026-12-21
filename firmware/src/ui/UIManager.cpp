@@ -1574,6 +1574,7 @@ void UIManager::showPinLock(PinPurpose purpose) {
     // set one through the Settings editor.
     if (!IInput::instance().has(InputCapability::Keyboard)) {
         _pinKeypad = lv_keyboard_create(_pinOverlay);
+        theme::styleKeyboard(_pinKeypad);
         lv_keyboard_set_mode(_pinKeypad, LV_KEYBOARD_MODE_TEXT_LOWER);
         // Popovers, like every other keyboard in the app. These keys are about
         // 30x48 px and the field is masked with an escalating lockout behind it,
@@ -2008,6 +2009,9 @@ void UIManager::openMapAt(const uint8_t* pubKey, double lat, double lon, const S
 
 void UIManager::showMapScreen(const uint8_t* pubKey, double lat, double lon,
                               const String& contactName) {
+#ifdef PLATFORM_TWATCH
+    _chatScreen.hideKeyboard();   // the map expects the status bar and footer around it
+#endif
     _mapScreen.open(pubKey, lat, lon, contactName);
 }
 

@@ -185,6 +185,11 @@ void applyThemeFromConfig();
 // "high_contrast"); nullptr if unknown. Custom themes are resolved separately.
 const Palette* builtinPaletteByName(const char* name);
 
+// Colour an lv_keyboard from the active palette. LVGL's default theme is always the
+// dark one, so without this the keys ignore display.theme. Colours only: call it
+// right after lv_keyboard_create(); layout and fonts stay with the caller.
+void styleKeyboard(lv_obj_t* kbd);
+
 // Spacing
 constexpr int PAD_SMALL   = 4;
 constexpr int PAD_MEDIUM  = 8;
@@ -315,6 +320,7 @@ constexpr int FONT_BODY_PX = 12, FONT_HEADING_PX = 14;
 #endif
 const lv_font_t* fontBody();
 const lv_font_t* fontHeading();
+const lv_font_t* fontHeadingMono();   // never colour emoji, so the text colour tints it
 void initColorEmoji();     // called once after config load (main.cpp, only when the
                            // setting is on), and lazily from fontBody()/fontHeading()
 

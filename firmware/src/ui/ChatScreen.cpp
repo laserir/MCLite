@@ -12,6 +12,9 @@
 #include "../storage/TileLoader.h"
 #include "../i18n/I18n.h"
 #include "../util/TimeHelper.h"
+#ifdef PLATFORM_TWATCH
+#include "ChatKeyboardLayout.h"
+#endif
 
 namespace mclite {
 
@@ -19,6 +22,63 @@ namespace {
 struct RetryData     { String text; uint32_t packetId; };
 struct MapCoord      { double lat; double lon; };
 struct BubbleReactData { String hash; String senderName; };
+
+#ifdef PLATFORM_TWATCH
+// While typing, the chat covers the status bar and footer, so it has to clear the
+// rounded screen corners itself. The keyboard height includes the bottom inset.
+constexpr lv_coord_t KBD_HEIGHT = 280;
+constexpr lv_coord_t KBD_TOP_INSET = theme::STATUS_BAR_PAD_V;
+constexpr lv_coord_t KBD_BOTTOM_INSET = theme::FOOTER_PAD_V;
+
+constexpr bool sameText(const char* a, const char* b) {
+    return *a == *b && (*a == '\0' || sameText(a + 1, b + 1));
+}
+static_assert(sameText(CHATKBD_SYM_BACKSPACE, LV_SYMBOL_BACKSPACE), "icon changed in LVGL");
+static_assert(sameText(CHATKBD_SYM_CLOSE, LV_SYMBOL_KEYBOARD), "icon changed in LVGL");
+static_assert(sameText(CHATKBD_SYM_LEFT, LV_SYMBOL_LEFT), "icon changed in LVGL");
+static_assert(sameText(CHATKBD_SYM_RIGHT, LV_SYMBOL_RIGHT), "icon changed in LVGL");
+static_assert(sameText(CHATKBD_SYM_OK, LV_SYMBOL_OK), "icon changed in LVGL");
+
+// Set on the button matrix of this one keyboard. lv_keyboard_set_map() would write
+// LVGL's global table and change the PIN, WiFi and Settings keyboards as well.
+void setKeyboardPage(lv_obj_t* kbd, const chatkbd::Key* keys, size_t len) {
+    static const char* map[chatkbd::MAX_MAP_LEN];   // LVGL keeps the pointer
+    lv_btnmatrix_ctrl_t ctrl[chatkbd::MAX_MAP_LEN];
+    size_t n = 0;
+    for (size_t i = 0; i < len; i++) {
+        const chatkbd::Key& k = keys[i];
+        map[i] = k.text;
+        if (k.kind == chatkbd::KeyKind::BREAK) continue;
+        // Every key acts on release, so sliding off a wrong key corrects it.
+        // NO_REPEAT: holding a key must not type it over and over.
+        uint32_t c = k.width | LV_BTNMATRIX_CTRL_NO_REPEAT;
+        switch (k.kind) {
+            case chatkbd::KeyKind::CHAR:  c |= LV_BTNMATRIX_CTRL_POPOVER; break;
+            case chatkbd::KeyKind::FN:    c |= LV_BTNMATRIX_CTRL_CLICK_TRIG | LV_BTNMATRIX_CTRL_CHECKED; break;
+            case chatkbd::KeyKind::GAP:   c |= LV_BTNMATRIX_CTRL_HIDDEN; break;
+            default:                      c |= LV_BTNMATRIX_CTRL_CLICK_TRIG; break;
+        }
+        ctrl[n++] = (lv_btnmatrix_ctrl_t)c;
+    }
+    map[len] = "";
+    lv_btnmatrix_set_selected_btn(kbd, LV_BTNMATRIX_BTN_NONE);   // index is from the old page
+    lv_btnmatrix_set_map(kbd, map);
+    lv_btnmatrix_set_ctrl_map(kbd, ctrl);
+}
+
+// Runs before lv_keyboard's own handler and keeps the page keys from reaching it,
+// since that handler would load the stock layout. Other keys pass through.
+void keyboardPageCb(lv_event_t* e) {
+    lv_obj_t* kbd = lv_event_get_target(e);
+    const char* txt = lv_btnmatrix_get_btn_text(kbd, lv_btnmatrix_get_selected_btn(kbd));
+    if (!txt) return;
+    if      (!strcmp(txt, "abc")) setKeyboardPage(kbd, chatkbd::LOWER, chatkbd::LOWER_LEN);
+    else if (!strcmp(txt, "ABC")) setKeyboardPage(kbd, chatkbd::UPPER, chatkbd::UPPER_LEN);
+    else if (!strcmp(txt, "1#"))  setKeyboardPage(kbd, chatkbd::SYMBOLS, chatkbd::SYMBOLS_LEN);
+    else return;
+    lv_event_stop_processing(e);
+}
+#endif
 }  // namespace
 
 void ChatScreen::create(lv_obj_t* parent) {
@@ -206,7 +266,10 @@ void ChatScreen::createInputBar() {
 
         lv_obj_t* emojiLbl = lv_label_create(_emojiBtn);
         lv_label_set_text(emojiLbl, "\xF0\x9F\x99\x82");  // 🙂 (U+1F642)
-        lv_obj_set_style_text_font(emojiLbl, FONT_HEADING, 0);
+        // Mono glyph, tinted like the other buttons in the bar: a colour emoji
+        // ignores the text colour and would stand out in every theme.
+        lv_obj_set_style_text_font(emojiLbl, theme::fontHeadingMono(), 0);
+        lv_obj_set_style_text_color(emojiLbl, theme::TEXT_SECONDARY(), 0);
         lv_obj_center(emojiLbl);
     }
 
@@ -284,29 +347,25 @@ void ChatScreen::createInputBar() {
     // into the chat draft. Hidden by default — showKeyboard() also lifts
     // the input bar above the keyboard so the textarea stays visible.
     _kbd = lv_keyboard_create(_screen);
-    lv_obj_set_size(_kbd, Display::width(), 200);
+    theme::styleKeyboard(_kbd);
+    lv_obj_set_size(_kbd, Display::width(), KBD_HEIGHT);
     lv_obj_align(_kbd, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(_kbd, _textarea);
     lv_obj_add_flag(_kbd, LV_OBJ_FLAG_HIDDEN);
-    // iOS-style enlarged popover above the pressed key. Must run BEFORE
-    // setting NO_REPEAT — set_popovers calls update_ctrl_map which replaces
-    // the entire ctrl_map with the LVGL default, wiping any flags set
-    // beforehand.
-    lv_keyboard_set_popovers(_kbd, true);
-    // Disable long-press auto-repeat — holding a key would otherwise type it
-    // every 100 ms (LVGL's LV_EVENT_LONG_PRESSED_REPEAT cycle).
-    lv_btnmatrix_set_btn_ctrl_all(_kbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
+    // Own layout with fewer, larger keys. Do not call lv_keyboard_set_mode() or
+    // lv_keyboard_set_popovers() on _kbd: both reload LVGL's stock key map.
+    setKeyboardPage(_kbd, chatkbd::LOWER, chatkbd::LOWER_LEN);
+    lv_obj_add_event_cb(_kbd, keyboardPageCb,
+                        (lv_event_code_t)(LV_EVENT_VALUE_CHANGED | LV_EVENT_PREPROCESS), nullptr);
 
-    // Pressed-state styling: brighter accent bg + bigger glyph so the
-    // popover above the finger is legible.
+    // Bigger glyph while pressed so the popover above the finger is legible.
     lv_obj_set_style_text_font(_kbd, FONT_BODY, LV_PART_ITEMS);
     lv_obj_set_style_text_font(_kbd, FONT_TITLE, LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(_kbd, theme::ACCENT(), LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(_kbd, theme::TEXT_ON_ACCENT(), LV_PART_ITEMS | LV_STATE_PRESSED);
     lv_obj_set_style_radius(_kbd, 4, LV_PART_ITEMS);
     // Tighter inter-key padding → bigger hit area per key. Also strips the
     // keyboard's outer padding so keys at the edge fill all the way out.
     lv_obj_set_style_pad_all(_kbd, 2, 0);
+    lv_obj_set_style_pad_bottom(_kbd, KBD_BOTTOM_INSET, 0);
     lv_obj_set_style_pad_gap(_kbd, 2, 0);
 
     // Tap textarea → show keyboard
@@ -316,15 +375,9 @@ void ChatScreen::createInputBar() {
     }, LV_EVENT_CLICKED, this);
 
     // Keyboard Enter (OK key) → send. Keyboard X (CANCEL) → just hide.
-    // Re-apply NO_REPEAT only on VALUE_CHANGED (key press / mode switch):
-    // doing it on every event including LV_EVENT_DRAW_* invalidates all 40+
-    // keys per frame and tanks rendering perf.
     lv_obj_add_event_cb(_kbd, [](lv_event_t* e) {
         auto* self = static_cast<ChatScreen*>(lv_event_get_user_data(e));
         lv_event_code_t code = lv_event_get_code(e);
-        if (code == LV_EVENT_VALUE_CHANGED) {
-            lv_btnmatrix_set_btn_ctrl_all(self->_kbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
-        }
         if (code == LV_EVENT_READY) {
             self->trySendCurrent();
             self->hideKeyboard();
@@ -336,29 +389,41 @@ void ChatScreen::createInputBar() {
 }
 
 #ifdef PLATFORM_TWATCH
+// Typing takes the whole display: _screen sits above the status bar and footer, so
+// growing it covers both. Alerts, toasts and the PIN lock are on lv_layer_top and
+// still show. The chat header stays, so it is always clear who the message goes to.
 void ChatScreen::showKeyboard() {
-    if (!_kbd) return;
-    constexpr int KBD_H = 200;
-    lv_obj_clear_flag(_kbd, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_align(_inputBar, LV_ALIGN_BOTTOM_MID, 0, -KBD_H);
+    if (!_kbd || !lv_obj_has_flag(_kbd, LV_OBJ_FLAG_HIDDEN)) return;
+    setKeyboardPage(_kbd, chatkbd::LOWER, chatkbd::LOWER_LEN);
+    lv_obj_set_height(_screen, Display::height());
+    lv_obj_align(_screen, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(_screen, theme::BG_STATUS_BAR(), 0);   // strip above the header
+    lv_obj_align(_win, LV_ALIGN_TOP_MID, 0, KBD_TOP_INSET);
     lv_obj_set_height(_win,
-        Display::height() - theme::STATUS_BAR_HEIGHT - theme::FOOTER_HEIGHT
-        - theme::CHAT_INPUT_HEIGHT - KBD_H);
+        Display::height() - KBD_TOP_INSET - theme::CHAT_INPUT_HEIGHT - KBD_HEIGHT);
+    lv_obj_align(_inputBar, LV_ALIGN_BOTTOM_MID, 0, -KBD_HEIGHT);
+    lv_obj_clear_flag(_kbd, LV_OBJ_FLAG_HIDDEN);
     scrollToBottom();
 }
 
 void ChatScreen::hideKeyboard() {
-    if (!_kbd) return;
+    if (!_kbd || lv_obj_has_flag(_kbd, LV_OBJ_FLAG_HIDDEN)) return;
+    const lv_coord_t h = Display::height() - theme::STATUS_BAR_HEIGHT - theme::FOOTER_HEIGHT;
     lv_obj_add_flag(_kbd, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_height(_screen, h);
+    lv_obj_align(_screen, LV_ALIGN_BOTTOM_MID, 0, -theme::FOOTER_HEIGHT);
+    lv_obj_set_style_bg_color(_screen, theme::BG_PRIMARY(), 0);
+    lv_obj_align(_win, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_set_height(_win, h - theme::CHAT_INPUT_HEIGHT);
     lv_obj_align(_inputBar, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_height(_win,
-        Display::height() - theme::STATUS_BAR_HEIGHT - theme::FOOTER_HEIGHT
-        - theme::CHAT_INPUT_HEIGHT);
     scrollToBottom();
 }
 #endif
 
 void ChatScreen::open(const ConvoId& id) {
+#ifdef PLATFORM_TWATCH
+    hideKeyboard();   // re-opened in place (mute toggle): the sizes below assume no keyboard
+#endif
     _currentConvo.reset(new ConvoId(id));
 
     // Set header name
@@ -734,6 +799,9 @@ void ChatScreen::show() {
 
 void ChatScreen::hide() {
     if (!_screen) return;
+#ifdef PLATFORM_TWATCH
+    hideKeyboard();   // otherwise the next chat opens with it still up
+#endif
     // Remove widgets from input group so they don't steal focus while hidden
     // (only if input bar was visible — read-only channels never add them)
     if (!lv_obj_has_flag(_inputBar, LV_OBJ_FLAG_HIDDEN)) {
@@ -1035,8 +1103,7 @@ void ChatScreen::showCannedPicker() {
 
     // Dark overlay — matches _screen's dimensions exactly
     _cannedOverlay = lv_obj_create(_screen);
-    lv_obj_set_size(_cannedOverlay, Display::width(),
-                    Display::height() - theme::STATUS_BAR_HEIGHT - theme::FOOTER_HEIGHT);
+    lv_obj_set_size(_cannedOverlay, LV_PCT(100), LV_PCT(100));
     lv_obj_set_pos(_cannedOverlay, 0, 0);
     lv_obj_set_style_bg_color(_cannedOverlay, theme::SCRIM(), 0);
     lv_obj_set_style_bg_opa(_cannedOverlay, LV_OPA_50, 0);
@@ -1163,8 +1230,7 @@ void ChatScreen::showEmojiPicker() {
     };
 
     _emojiOverlay = lv_obj_create(_screen);
-    lv_obj_set_size(_emojiOverlay, Display::width(),
-                    Display::height() - theme::STATUS_BAR_HEIGHT - theme::FOOTER_HEIGHT);
+    lv_obj_set_size(_emojiOverlay, LV_PCT(100), LV_PCT(100));
     lv_obj_set_pos(_emojiOverlay, 0, 0);
     lv_obj_set_style_bg_color(_emojiOverlay, theme::SCRIM(), 0);
     lv_obj_set_style_bg_opa(_emojiOverlay, LV_OPA_50, 0);
@@ -1274,8 +1340,7 @@ void ChatScreen::showReactionPicker() {
     };
 
     _reactOverlay = lv_obj_create(_screen);
-    lv_obj_set_size(_reactOverlay, Display::width(),
-                    Display::height() - theme::STATUS_BAR_HEIGHT - theme::FOOTER_HEIGHT);
+    lv_obj_set_size(_reactOverlay, LV_PCT(100), LV_PCT(100));
     lv_obj_set_pos(_reactOverlay, 0, 0);
     lv_obj_set_style_bg_color(_reactOverlay, theme::SCRIM(), 0);
     lv_obj_set_style_bg_opa(_reactOverlay, LV_OPA_50, 0);
