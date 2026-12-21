@@ -66,6 +66,7 @@ private:
     static void rowClickCb(lv_event_t* e);
     static void pwReadyCb(lv_event_t* e);    // Enter / keyboard OK
     static void connectAsyncCb(void* user);  // deferred connect (outside the event)
+    static void pickNetworkAsyncCb(void* user);  // switch turned on with no saved network
     static void closePwAsyncCb(void* user);  // deferred password-entry close
     static void checkAsyncCb(void* user);    // deferred update check
 };

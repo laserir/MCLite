@@ -1,5 +1,5 @@
 {
-    "version": 61,
+    "version": 62,
     "no_sd_title": "Keine SD-Karte",
     "no_sd_msg": "SD-Karte mit config.json einlegen\nund neu starten.\n\nVerwenden Sie das MCLite Config Tool\num Ihre Konfiguration zu erstellen.",
     "setup_title": "Einrichtung erforderlich",
@@ -229,6 +229,7 @@
     "wifi_setup_title": "WLAN-Einrichtung",
     "wifi_scanning": "Suche...",
     "wifi_scan_empty": "Keine Netzwerke gefunden",
+    "wifi_pick_network": "Bitte ein Netzwerk aus der Liste waehlen",
     "wifi_password": "Passwort",
     "wifi_connecting": "Verbinde...",
     "wifi_connect_failed": "Verbindung fehlgeschlagen",

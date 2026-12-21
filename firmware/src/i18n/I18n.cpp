@@ -303,6 +303,7 @@ const DefaultString DEFAULT_STRINGS[] = {
     {"wifi_setup_title",         "WiFi Setup"},
     {"wifi_scanning",            "Scanning..."},
     {"wifi_scan_empty",          "No networks found"},
+    {"wifi_pick_network",        "Select a network from the list"},
     {"wifi_password",            "Password"},
     {"wifi_connecting",          "Connecting..."},
     {"wifi_connect_failed",      "Connection failed"},

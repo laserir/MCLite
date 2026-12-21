@@ -560,9 +560,10 @@ void WiFiSetupScreen::switchCb(lv_event_t* e) {
             self->_selFromSaved = true;
             lv_async_call(connectAsyncCb, self);   // connect to saved network
         } else {
-            // No saved network — revert the switch and let them pick from the list.
+            // No saved network, so there is nothing to connect to yet. Revert the
+            // switch and send the user to the list (#66). Deferred: may rescan.
             lv_obj_clear_state(self->_switch, LV_STATE_CHECKED);
-            UIManager::instance().showToast(t("wifi_scan_empty"));
+            lv_async_call(pickNetworkAsyncCb, self);
         }
     } else {
         self->doDisconnect();
@@ -639,6 +640,14 @@ void WiFiSetupScreen::connectAsyncCb(void* user) {
     if (!self) return;
     self->closePasswordEntry();
     self->doConnect(self->_selSsid, self->_selPassword);
+}
+
+void WiFiSetupScreen::pickNetworkAsyncCb(void* user) {
+    auto* self = static_cast<WiFiSetupScreen*>(user);
+    if (!self || lv_obj_has_flag(self->_screen, LV_OBJ_FLAG_HIDDEN)) return;
+    if (self->_netCount == 0) self->rebuildList();   // earlier scan found nothing: retry
+    UIManager::instance().showToast(self->_netCount > 0 ? t("wifi_pick_network")
+                                                        : t("wifi_scan_empty"));
 }
 
 void WiFiSetupScreen::closePwAsyncCb(void* user) {
