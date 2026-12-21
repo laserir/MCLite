@@ -989,6 +989,7 @@ void SettingsScreen::openCannedEditor(int idx, const String& text) {
 
 #ifdef PLATFORM_TWATCH
     _cannedKbd = lv_keyboard_create(_cannedOverlay);
+    theme::styleKeyboard(_cannedKbd);
     lv_keyboard_set_textarea(_cannedKbd, _cannedTextarea);
     lv_keyboard_set_popovers(_cannedKbd, true);
     lv_btnmatrix_set_btn_ctrl_all(_cannedKbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
@@ -1540,6 +1541,7 @@ void SettingsScreen::openConvoEditor(ConvoField f) {
 
 #ifdef PLATFORM_TWATCH
     _convoKbd = lv_keyboard_create(_convoOverlay);
+    theme::styleKeyboard(_convoKbd);
     lv_keyboard_set_textarea(_convoKbd, _convoTextarea);
     lv_keyboard_set_popovers(_convoKbd, true);
     lv_btnmatrix_set_btn_ctrl_all(_convoKbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
@@ -2357,6 +2359,7 @@ void SettingsScreen::timezoneRowCb(lv_event_t* e) {
 
 #ifdef PLATFORM_TWATCH
     self->_timezoneKbd = lv_keyboard_create(self->_timezoneOverlay);
+    theme::styleKeyboard(self->_timezoneKbd);
     lv_keyboard_set_textarea(self->_timezoneKbd, self->_timezoneTextarea);
     lv_keyboard_set_popovers(self->_timezoneKbd, true);
     lv_btnmatrix_set_btn_ctrl_all(self->_timezoneKbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
@@ -2578,6 +2581,7 @@ void SettingsScreen::openPinEditor(PinTarget target) {
 
 #ifdef PLATFORM_TWATCH
     self->_pinKbd = lv_keyboard_create(self->_pinOverlay);
+    theme::styleKeyboard(self->_pinKbd);
     lv_keyboard_set_textarea(self->_pinKbd, self->_pinTextarea);
     lv_keyboard_set_popovers(self->_pinKbd, true);
     lv_btnmatrix_set_btn_ctrl_all(self->_pinKbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
@@ -2892,6 +2896,7 @@ void SettingsScreen::sosKeywordRowCb(lv_event_t* e) {
 
 #ifdef PLATFORM_TWATCH
     self->_sosKeywordKbd = lv_keyboard_create(self->_sosKeywordOverlay);
+    theme::styleKeyboard(self->_sosKeywordKbd);
     lv_keyboard_set_textarea(self->_sosKeywordKbd, self->_sosKeywordTextarea);
     lv_keyboard_set_popovers(self->_sosKeywordKbd, true);
     lv_btnmatrix_set_btn_ctrl_all(self->_sosKeywordKbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
@@ -3125,6 +3130,7 @@ void SettingsScreen::nameRowCb(lv_event_t* e) {
 
 #ifdef PLATFORM_TWATCH
     self->_nameKbd = lv_keyboard_create(self->_nameOverlay);
+    theme::styleKeyboard(self->_nameKbd);
     lv_keyboard_set_textarea(self->_nameKbd, self->_nameTextarea);
     lv_keyboard_set_popovers(self->_nameKbd, true);
     lv_btnmatrix_set_btn_ctrl_all(self->_nameKbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
@@ -3313,6 +3319,7 @@ void SettingsScreen::openScopeEditor() {
 
 #ifdef PLATFORM_TWATCH
     _scopeKbd = lv_keyboard_create(_scopeOverlay);
+    theme::styleKeyboard(_scopeKbd);
     lv_keyboard_set_textarea(_scopeKbd, _scopeTextarea);
     lv_keyboard_set_popovers(_scopeKbd, true);
     lv_btnmatrix_set_btn_ctrl_all(_scopeKbd, LV_BTNMATRIX_CTRL_NO_REPEAT);
@@ -3653,6 +3660,7 @@ void SettingsScreen::bootTextRowCb(lv_event_t* e) {
 
 #ifdef PLATFORM_TWATCH
     self->_bootTextKbd = lv_keyboard_create(self->_bootTextOverlay);
+    theme::styleKeyboard(self->_bootTextKbd);
     lv_keyboard_set_textarea(self->_bootTextKbd, self->_bootTextTextarea);
     lv_keyboard_set_popovers(self->_bootTextKbd, true);
     lv_btnmatrix_set_btn_ctrl_all(self->_bootTextKbd, LV_BTNMATRIX_CTRL_NO_REPEAT);

@@ -418,6 +418,7 @@ void WiFiSetupScreen::openPasswordEntry(const String& ssid) {
 
 #ifdef PLATFORM_TWATCH
     _pwKbd = lv_keyboard_create(_pwOverlay);
+    theme::styleKeyboard(_pwKbd);
     lv_keyboard_set_textarea(_pwKbd, _pwTextarea);
     // popovers MUST be set before NO_REPEAT — set_popovers rebuilds the ctrl_map
     // from the LVGL default, wiping any flags set beforehand (see ChatScreen).

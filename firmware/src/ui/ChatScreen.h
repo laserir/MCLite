@@ -44,6 +44,11 @@ public:
     // advert blob exists for the contact (and the feature is enabled).
     void setShareAvailable(bool avail);
 
+#ifdef PLATFORM_TWATCH
+    // Leave full-screen typing. The draft stays. No-op when the keyboard is down.
+    void hideKeyboard();
+#endif
+
     const ConvoId* currentConvo() const { return _currentConvo.get(); }
     lv_obj_t* obj() { return _screen; }
 
@@ -94,7 +99,6 @@ private:
     void showCannedPicker();
 #ifdef PLATFORM_TWATCH
     void showKeyboard();
-    void hideKeyboard();
 #endif
     void hideCannedPicker();
     void showEmojiPicker();

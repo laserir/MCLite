@@ -117,6 +117,27 @@ const lv_font_t* fontHeading() {
     return s_colorHeading ? s_colorHeading : MONO_HEADING;
 }
 
+const lv_font_t* fontHeadingMono() { return MONO_HEADING; }
+
+void styleKeyboard(lv_obj_t* kbd) {
+    lv_obj_set_style_bg_color(kbd, BG_PRIMARY(), 0);
+
+    lv_obj_set_style_bg_color(kbd, BG_INPUT(), LV_PART_ITEMS);
+    lv_obj_set_style_text_color(kbd, TEXT_PRIMARY(), LV_PART_ITEMS);
+    // Key and background are close in most palettes, so outline the keys.
+    lv_obj_set_style_border_color(kbd, TEXT_TIMESTAMP(), LV_PART_ITEMS);
+    lv_obj_set_style_border_opa(kbd, LV_OPA_50, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(kbd, 1, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_width(kbd, 0, LV_PART_ITEMS);
+
+    // Control keys (shift, backspace, send, ...) carry the CHECKED flag.
+    lv_obj_set_style_bg_color(kbd, BG_STATUS_BAR(), LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(kbd, ACCENT(), LV_PART_ITEMS | LV_STATE_CHECKED);
+
+    lv_obj_set_style_bg_color(kbd, ACCENT(), LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_style_text_color(kbd, TEXT_ON_ACCENT(), LV_PART_ITEMS | LV_STATE_PRESSED);
+}
+
 const Palette* builtinPaletteByName(const char* name) {
     if (!name) return nullptr;
     if (!strcmp(name, "dark"))          return &PALETTE_DARK;
