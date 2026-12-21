@@ -26,7 +26,7 @@ constexpr const char* FIRMWARE_VENDOR  = MCLITE_REPO_OWNER "/" MCLITE_REPO_NAME;
 // set the SAME number in each sdcard/mclite/lang/*.json "version". On boot I18n
 // warns (serial) if a loaded lang file's version is older — i.e. it predates the
 // current string set, so some keys will fall back to English.
-constexpr uint16_t LANG_VERSION = 61;   // 0.4.x: + lbl_clock_12h
+constexpr uint16_t LANG_VERSION = 62;   // 0.4.x: + wifi_pick_network
 
 // Device
 constexpr const char* DEVICE_NAME = "MCLite";

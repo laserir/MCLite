@@ -407,7 +407,7 @@ This is the same layout used by MeshCore's official T-Deck firmware, so any exis
 Once MCLite is installed you can update it without a computer:
 
 - **From SD card** -- copy a newer merged binary (`mclite-v*.bin` for the T-Deck Plus, `mclite-watch-v*.bin` for the T-Watch Ultra) to the SD card. On the next boot the device detects it and offers **Install / Cancel**, then flashes and reboots. The file is renamed afterwards so it won't re-prompt.
-- **Over WiFi** -- on the device go to **Admin → WiFi**, switch WiFi on, pick your network and enter the password (saved for next time), then tap **Check for updates**. If a newer release exists on GitHub it downloads and installs. Enable **auto-update** (config tool → WiFi, or it checks on boot when on) to be prompted automatically.
+- **Over WiFi** -- on the device go to **Admin → WiFi**, pick your network from the list and enter the password (saved, so next time the WiFi switch is enough), then tap **Check for updates**. If a newer release exists on GitHub it downloads and installs. Enable **auto-update** (config tool → WiFi, or it checks on boot when on) to be prompted automatically.
 
 ## Companion mode
 
@@ -425,7 +425,7 @@ The Bluetooth status-bar icon turns **green** while a client is connected.
 
 ### WiFi (desktop / CLI on your LAN)
 
-1. On the device: **Admin → WiFi**, switch WiFi **on** and connect to your network.
+1. On the device: **Admin → WiFi**, pick your network from the list and enter its password. Once a network is saved, the WiFi switch connects to it.
 2. Turn on the **WiFi Companion** switch (enabled once WiFi is connected). The row shows `Companion <ip>:5000`.
 3. From a computer on the same network:
    ```

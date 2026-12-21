@@ -5,6 +5,13 @@ All notable changes to MCLite are documented here. The format is loosely based o
 
 Targets: **T-Deck Plus** (`mclite-vX.Y.Z.bin`) and **T-Watch Ultra** (`mclite-watch-vX.Y.Z.bin`).
 
+## [Unreleased]
+
+### Fixed
+- **The WiFi switch now tells you what to do when no network is saved.** It turned itself back off with "No
+  networks found", even with networks listed right below it. It now asks you to select one from the list, and
+  scans again first if the list is empty (#66, reported by @DahDitDah).
+
 ## [0.4.6] — 2026-12-04
 
 ### Added
