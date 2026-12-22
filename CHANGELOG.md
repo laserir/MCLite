@@ -5,7 +5,7 @@ All notable changes to MCLite are documented here. The format is loosely based o
 
 Targets: **T-Deck Plus** (`mclite-vX.Y.Z.bin`) and **T-Watch Ultra** (`mclite-watch-vX.Y.Z.bin`).
 
-## [Unreleased]
+## [0.4.7] — 2026-12-22
 
 ### Changed
 - **T-Watch: larger keys when writing a message.** The chat keyboard now has at most 10 keys per row instead of
