@@ -133,7 +133,11 @@ void ModalDialog::close(lv_obj_t* dlg) {
     DlgCtx* ctx = (DlgCtx*)lv_obj_get_user_data(dlg);
     lv_obj_set_user_data(dlg, nullptr);  // ignore any late button taps during teardown
     UIManager::instance().restoreFromModalGroup();
-    if (ctx && ctx->group) lv_group_del(ctx->group);
+    if (ctx && ctx->group) {
+        // A PIN lock that opened over this dialog saved this group to return to.
+        UIManager::instance().forgetInputGroup(ctx->group);
+        lv_group_del(ctx->group);
+    }
     if (ctx && ctx->scrim) lv_obj_del_async(ctx->scrim);
     lv_obj_del_async(dlg);
     // Defer ctx delete: close() is usually called from inside ctx->cb, so the

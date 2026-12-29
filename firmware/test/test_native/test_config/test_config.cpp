@@ -742,6 +742,41 @@ void test_menu_button_round_trips() {
     TEST_ASSERT_TRUE(cfg->config().display.menuButton);
 }
 
+void test_battery_text_defaults_off() {
+    parse("{\"display\":{}}");
+    TEST_ASSERT_EQUAL_STRING("off", cfg->config().display.batteryText.c_str());
+}
+
+void test_battery_text_invalid_falls_back() {
+    parse("{\"display\":{\"battery_text\": \"bogus\"}}");
+    TEST_ASSERT_EQUAL_STRING("off", cfg->config().display.batteryText.c_str());
+    parse("{\"display\":{\"battery_text\": true}}");
+    TEST_ASSERT_EQUAL_STRING("off", cfg->config().display.batteryText.c_str());
+}
+
+void test_battery_text_round_trips() {
+    for (const char* mode : {"percent", "voltage"}) {
+        parse((String("{\"display\":{\"battery_text\": \"") + mode + "\"}}").c_str());
+        String json = cfg->toJson();
+        cfg->config() = AppConfig{};
+        cfg->parseJson(json);
+        TEST_ASSERT_EQUAL_STRING(mode, cfg->config().display.batteryText.c_str());
+    }
+}
+
+void test_lock_screen_off_defaults_false() {
+    parse("{\"security\":{}}");
+    TEST_ASSERT_FALSE(cfg->config().security.lockScreenOff);
+}
+
+void test_lock_screen_off_round_trips() {
+    parse("{\"security\":{\"lock_screen_off\": true}}");
+    String json = cfg->toJson();
+    cfg->config() = AppConfig{};
+    cfg->parseJson(json);
+    TEST_ASSERT_TRUE(cfg->config().security.lockScreenOff);
+}
+
 // ═══ Debug: screenshots ═══
 
 void test_debug_screenshots_defaults_false() {
@@ -1457,6 +1492,11 @@ int main() {
     RUN_TEST(test_clock_12h_defaults_false);
     RUN_TEST(test_clock_12h_explicit_true);
     RUN_TEST(test_clock_12h_round_trips);
+    RUN_TEST(test_battery_text_defaults_off);
+    RUN_TEST(test_battery_text_invalid_falls_back);
+    RUN_TEST(test_battery_text_round_trips);
+    RUN_TEST(test_lock_screen_off_defaults_false);
+    RUN_TEST(test_lock_screen_off_round_trips);
     RUN_TEST(test_debug_screenshots_defaults_false);
     RUN_TEST(test_debug_screenshots_explicit_true);
     RUN_TEST(test_debug_screenshots_round_trips);

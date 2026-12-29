@@ -174,6 +174,8 @@ public:
     // Modal input group helpers (used by ChatScreen GPS modal too)
     void switchToModalGroup(lv_obj_t* modalWidget);
     void restoreFromModalGroup();
+    // A dialog is about to delete its input group: drop any saved reference to it.
+    void forgetInputGroup(lv_group_t* g) { if (_pinPrevGroup == g) _pinPrevGroup = nullptr; }
 
     Screen currentScreen() const { return _currentScreen; }
     lv_group_t* inputGroup() const { return _inputGroup; }
@@ -209,6 +211,7 @@ private:
 
     // SOS alert state
     lv_obj_t* _sosMsgbox = nullptr;
+    bool      _sosAboveLock = false;  // alert opened over the PIN lock, so it is answerable as is
     ConvoId   _sosConvoId{ConvoId::DM, ""};
     bool      _sosIsDM = false;
     int       _sosContactIndex = -1;
@@ -265,6 +268,17 @@ private:
     static void pinKeypadCb(lv_event_t* e);   // on-screen keypad -> onPinKey
     static void pinCancelCb(lv_event_t* e);   // touch Cancel on the admin prompts
     void checkWake();  // Wake display on any input while dimmed
+    void wakeDisplay();        // Restore brightness if dimmed; restarts the dim timer
+    void turnDisplayOff();     // Fully dark, whatever dim_brightness says
+    // security.lock_screen_off is on and the screen is locked: ordinary input must
+    // neither light the display nor keep it lit. The 1s hold, the SOS countdown and
+    // incoming alerts/messages still do.
+    bool lockKeepsDark() const;
+    // lock_screen_off's own dim rules (fully off, and a timeout even with auto-dim
+    // off): while locked, and while an SOS alert waits, since that may have lit the
+    // display in a pocket.
+    bool lockDimRules() const;
+    bool screenLocked() const;   // key lock or screen PIN, not an admin PIN prompt
 
     // Key lock state
     bool       _keyLocked = false;

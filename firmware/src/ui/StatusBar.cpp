@@ -8,6 +8,7 @@
 #include "../config/ConfigManager.h"
 #include "../util/TimeHelper.h"
 #include "../util/log.h"
+#include "../util/battery_text.h"
 #include "../net/WiFiManager.h"
 #include "../companion/CompanionService.h"
 #include <esp_heap_caps.h>
@@ -277,7 +278,7 @@ void StatusBar::update() {
     // Device name (may change after first-boot generation)
     lv_label_set_text(_lblName, cfg.deviceName.c_str());
 
-    // Battery — icon only
+    // Battery — icon, plus percent or voltage when display.battery_text asks for it
     auto& batt = Battery::instance();
     batt.update();
     uint8_t pct = batt.percent();
@@ -292,16 +293,14 @@ void StatusBar::update() {
     // (recolor markup); the battery glyph keeps its normal/low color.
     auto& comp = CompanionService::instance();
     bool usbBridging = comp.usbCompanionEnabled() && comp.clientConnected();
-    if (batt.isCharging()) {
-        static char battBuf[32];
-        if (usbBridging)
-            snprintf(battBuf, sizeof(battBuf), "%s #00cc66 " LV_SYMBOL_CHARGE "#", battIcon);
-        else
-            snprintf(battBuf, sizeof(battBuf), "%s " LV_SYMBOL_CHARGE, battIcon);
-        lv_label_set_text(_lblBatt, battBuf);
-    } else {
-        lv_label_set_text(_lblBatt, battIcon);
-    }
+    char battText[12];
+    formatBatteryText(cfg.display.batteryText.c_str(), pct, batt.milliVolts(), battText, sizeof(battText));
+    const char* bolt = !batt.isCharging() ? ""
+                     : usbBridging        ? " #00cc66 " LV_SYMBOL_CHARGE "#"
+                                          : " " LV_SYMBOL_CHARGE;
+    char battBuf[48];
+    snprintf(battBuf, sizeof(battBuf), "%s%s%s%s", battIcon, battText[0] ? " " : "", battText, bolt);
+    lv_label_set_text(_lblBatt, battBuf);   // LVGL copies the text
     lv_obj_set_style_text_color(_lblBatt,
         pct <= 20 ? theme::BATTERY_LOW() : theme::TEXT_PRIMARY(), 0);
 

@@ -58,6 +58,7 @@ void ConfigManager::applyDefaults() {
     _config.display.colorEmoji    = defaults::COLOR_EMOJI;
     _config.display.menuButton    = defaults::MENU_BUTTON;
     _config.display.clock12h      = defaults::CLOCK_12H;
+    _config.display.batteryText   = defaults::BATTERY_TEXT;
     _config.messaging.saveHistory      = defaults::SAVE_HISTORY;
     _config.messaging.maxHistoryPerChat = defaults::MAX_HISTORY_PER_CHAT;
     _config.messaging.locationFormat   = defaults::LOCATION_FORMAT;
@@ -84,6 +85,7 @@ void ConfigManager::applyDefaults() {
     _config.security.lockMode     = defaults::LOCK_MODE;
     _config.security.pinCode      = defaults::PIN_CODE;
     _config.security.autoLock     = defaults::AUTO_LOCK;
+    _config.security.lockScreenOff = defaults::LOCK_SCREEN_OFF;
     _config.security.adminEnabled = defaults::ADMIN_ENABLED;
     _config.security.adminPin     = defaults::ADMIN_PIN;
     _config.permissions.settings              = defaults::PERM_SETTINGS;
@@ -265,6 +267,11 @@ bool ConfigManager::parseJson(const String& json) {
         _config.display.colorEmoji     = disp["color_emoji"] | defaults::COLOR_EMOJI;
         _config.display.menuButton     = disp["menu_button"] | defaults::MENU_BUTTON;
         _config.display.clock12h       = disp["clock_12h"]   | defaults::CLOCK_12H;
+        {
+            String mode = disp["battery_text"] | defaults::BATTERY_TEXT;
+            if (mode != "percent" && mode != "voltage") mode = "off";
+            _config.display.batteryText = mode;
+        }
 
         // Custom themes (display.themes[]) — each is {name, base?, <colorKey>:"#RRGGBB"…}.
         // Stored verbatim as strings; the theme layer validates/resolves them at boot.
@@ -427,6 +434,8 @@ bool ConfigManager::parseJson(const String& json) {
         _rejectedAdminPin = _config.security.adminPin;
         _config.security.adminPin = "";
     }
+
+    _config.security.lockScreenOff = doc["security"]["lock_screen_off"] | defaults::LOCK_SCREEN_OFF;
 
     if (doc["security"]["auto_lock"].is<const char*>()) {
         String mode = doc["security"]["auto_lock"] | defaults::AUTO_LOCK;
@@ -631,6 +640,7 @@ String ConfigManager::toJson() const {
     disp["color_emoji"]      = _config.display.colorEmoji;
     disp["menu_button"]      = _config.display.menuButton;
     disp["clock_12h"]        = _config.display.clock12h;
+    disp["battery_text"]     = _config.display.batteryText;
     if (!_config.display.customThemes.empty()) {
         JsonArray themesArr = disp["themes"].to<JsonArray>();
         for (const auto& ct : _config.display.customThemes) {
@@ -689,6 +699,7 @@ String ConfigManager::toJson() const {
     doc["security"]["pin_code"]      = _config.security.pinCode.length() > 0
                                          ? _config.security.pinCode : _rejectedPinCode;
     doc["security"]["auto_lock"]     = _config.security.autoLock;
+    doc["security"]["lock_screen_off"] = _config.security.lockScreenOff;
     doc["security"]["admin_enabled"] = _config.security.adminEnabled;
     if (_config.security.adminPin.length() > 0)      doc["security"]["admin_pin"] = _config.security.adminPin;
     else if (_rejectedAdminPin.length() > 0)         doc["security"]["admin_pin"] = _rejectedAdminPin;

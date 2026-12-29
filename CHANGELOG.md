@@ -5,6 +5,26 @@ All notable changes to MCLite are documented here. The format is loosely based o
 
 Targets: **T-Deck Plus** (`mclite-vX.Y.Z.bin`) and **T-Watch Ultra** (`mclite-watch-vX.Y.Z.bin`).
 
+## [0.4.8] — 2026-12-29
+
+### Added
+- **Keep the display off while locked.** New option "Screen Off if Locked" (Settings → Security, off by default).
+  Locking turns the display off right away, and touches, keys and trackball movement no longer light it, so it
+  stays dark in a pocket or bag. Hold the trackball (T-Watch: the lower button) for 1 s to light and unlock it.
+  With a PIN, key presses while the display is off no longer end up in the PIN field. SOS alerts and new messages
+  (except in muted chats) still light the display, and the SOS hold works as before (#69, suggested by @mvlcak).
+- **Battery percentage or voltage in the top bar.** New option "Battery in Top Bar" (Settings → Display, off by
+  default) shows a number next to the battery icon. Settings → Battery now also lists the voltage (#70, suggested
+  by @mvlcak).
+
+### Fixed
+- **PIN lock combined with key auto-lock no longer traps the device.** With the lock set to PIN and auto-lock set
+  to key (the auto-lock default), holding to unlock after the screen dimmed opened the PIN screen but left the key
+  lock on underneath. On the T-Deck the PIN could then not be typed, on the T-Watch the key lock stayed after the
+  correct PIN, and on both the SOS hold did nothing until a reboot or an incoming SOS.
+- **Possible crash after unlocking with a PIN.** If the PIN lock came up while a pop-up was open and an SOS alert
+  then replaced that pop-up, entering the PIN could crash the T-Deck.
+
 ## [0.4.7] — 2026-12-22
 
 ### Changed
