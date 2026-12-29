@@ -92,6 +92,7 @@ struct DisplayConfig {
     bool     colorEmoji     = true;  // Render the on-device emoji set in colour (rest stay monochrome)
     bool     menuButton     = false; // T-Deck only: status-bar gear that opens Admin
     bool     clock12h       = false; // Show times as "1:45 PM" instead of "13:45" (#50)
+    String   batteryText    = "off"; // Text next to the battery icon: "off", "percent", "voltage" (#70)
     std::vector<CustomTheme> customThemes;  // optional user palettes (display.themes[])
 };
 
@@ -120,6 +121,7 @@ struct SecurityConfig {
     String lockMode     = "key";   // "none", "key", "pin"
     String pinCode      = "";
     String autoLock     = "key";   // "none", "key", "pin"
+    bool   lockScreenOff = false;  // While locked, only the 1s hold (or an alert) lights the display (#69)
     bool   adminEnabled = true;
     String adminPin     = "";      // Separate from pinCode: that unlocks the screen, this unlocks Admin
 };

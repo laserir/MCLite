@@ -11,6 +11,7 @@
 #include "../hal/Display.h"
 #include "../hal/IInput.h"
 #include "../hal/Speaker.h"
+#include "../util/battery_text.h"
 #include "../hal/Battery.h"
 #include "../hal/GPS.h"
 #include "../mesh/MeshManager.h"
@@ -545,6 +546,12 @@ void SettingsScreen::buildDisplay() {
     addSwitchRowGated(t("lbl_clock_12h"), cfg.display.clock12h, boolToggleCb,
                       (void*)BoolField::Clock12h, false);
 
+    // Both boards, no reboot: StatusBar re-reads it every tick.
+    const String& bt = cfg.display.batteryText;
+    addNavRowGated(t("lbl_battery_text"),
+                   (bt == "percent") ? t("batt_percent") : (bt == "voltage") ? t("lbl_voltage") : t("off"),
+                   batteryTextRowCb, false);
+
     // Screenshots and debug overlays fold into Display (no separate Debug screen / header).
     addSwitchRowGated(t("lbl_screenshots"),  cfg.debug.screenshots, screenshotsToggleCb,  nullptr, false);
     addSwitchRowGated(t("lbl_show_memory"),  cfg.debug.showMemory,  showMemoryToggleCb,   nullptr, false);
@@ -682,6 +689,9 @@ void SettingsScreen::buildBattery() {
 
     // Read-only diagnostics.
     addReadOnlyRow(t("lbl_level"), String(Battery::instance().percent()) + "%");
+    char voltBuf[12];
+    formatBatteryVoltage(Battery::instance().milliVolts(), voltBuf, sizeof(voltBuf));
+    addReadOnlyRow(t("lbl_voltage"), voltBuf);
 
     {
         uint32_t bootEp = TimeHelper::instance().bootEpoch();
@@ -737,6 +747,8 @@ void SettingsScreen::buildSecurity() {
     if (cfg.security.autoLock == "key") autoLockValue = t("lock_key");
     else if (cfg.security.autoLock == "pin") autoLockValue = t("lock_pin");
     addNavRowGated(t("lbl_auto_lock"), autoLockValue, autoLockRowCb, false);
+    addSwitchRowGated(t("lbl_lock_screen_off"), cfg.security.lockScreenOff, boolToggleCb,
+                      (void*)BoolField::LockScreenOff, false);
 
     // Admin lockout. Locking hides the whole Admin hub; the way back in is the '0'
     // key (T-Deck) or the side button (T-Watch), which then asks for the admin PIN.
@@ -1839,6 +1851,7 @@ void SettingsScreen::boolToggleCb(lv_event_t* e) {
         case BoolField::Clock12h:
             c.display.clock12h = v;
             break;
+        case BoolField::LockScreenOff:    c.security.lockScreenOff = v; break;
         case BoolField::ColorEmoji:
             c.display.colorEmoji = v;
             g_dsReboot = true;
@@ -1925,6 +1938,10 @@ void SettingsScreen::showTelemetryRowCb(lv_event_t* e) {
     SettingsScreen* self = (SettingsScreen*)lv_event_get_user_data(e);
     if (self) self->openChoicePicker(ChoiceField::ShowTelemetry);
 }
+void SettingsScreen::batteryTextRowCb(lv_event_t* e) {
+    SettingsScreen* self = (SettingsScreen*)lv_event_get_user_data(e);
+    if (self) self->openChoicePicker(ChoiceField::BatteryText);
+}
 void SettingsScreen::locPrecisionRowCb(lv_event_t* e) {
     SettingsScreen* self = (SettingsScreen*)lv_event_get_user_data(e);
     if (self) self->openChoicePicker(ChoiceField::LocationPrecision);
@@ -1995,6 +2012,11 @@ void SettingsScreen::openChoicePicker(ChoiceField f) {
             g_choiceNames.push_back("location"); g_choiceLabels.push_back(t("tel_location"));
             g_choiceNames.push_back("both");     g_choiceLabels.push_back(t("tel_both"));
             break;
+        case ChoiceField::BatteryText:
+            g_choiceNames.push_back("off");     g_choiceLabels.push_back(t("off"));
+            g_choiceNames.push_back("percent"); g_choiceLabels.push_back(t("batt_percent"));
+            g_choiceNames.push_back("voltage"); g_choiceLabels.push_back(t("lbl_voltage"));
+            break;
         case ChoiceField::LocationPrecision: {
             const int vals[] = {0, 19, 16, 14, 12, 10, 32};
             for (int v : vals) { g_choiceVals.push_back(v); g_choiceLabels.push_back(locPrecisionLabel((uint8_t)v)); }
@@ -2038,6 +2060,11 @@ void SettingsScreen::openChoicePicker(ChoiceField f) {
         case ChoiceField::ShowTelemetry:
             for (size_t i = 0; i < g_choiceNames.size(); i++) {
                 if (g_choiceNames[i] == cfg.messaging.showTelemetry) { initSel = (uint16_t)i; break; }
+            }
+            break;
+        case ChoiceField::BatteryText:
+            for (size_t i = 0; i < g_choiceNames.size(); i++) {
+                if (g_choiceNames[i] == cfg.display.batteryText) { initSel = (uint16_t)i; break; }
             }
             break;
         case ChoiceField::LocationPrecision:
@@ -2196,6 +2223,11 @@ void SettingsScreen::choiceChosenCb(lv_event_t* e) {
         case ChoiceField::ShowTelemetry:
             if (idx < g_choiceNames.size() && c.messaging.showTelemetry != g_choiceNames[idx]) {
                 c.messaging.showTelemetry = g_choiceNames[idx]; g_dsDirty = true;
+            }
+            break;
+        case ChoiceField::BatteryText:
+            if (idx < g_choiceNames.size() && c.display.batteryText != g_choiceNames[idx]) {
+                c.display.batteryText = g_choiceNames[idx]; g_dsDirty = true;
             }
             break;
         case ChoiceField::LocationPrecision:

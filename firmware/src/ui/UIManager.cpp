@@ -176,7 +176,7 @@ void UIManager::update() {
             else if (sec.adminEnabled)                showScreen(Screen::ADMIN);
             else if (sec.adminPin.length() >= 4)      showPinLock(PinPurpose::AdminUnlock);
         }
-        _lastActivity = now;
+        if (!lockKeepsDark()) _lastActivity = now;
         // Double short-press → screenshot (gated by debug.screenshots). Deliberately
         // outside the Admin gate: it has to keep working whatever the admin state,
         // including with the PIN prompt showing, which is the case that used to fail.
@@ -219,8 +219,12 @@ void UIManager::update() {
     // Auto-dim check — re-read millis() since checkWake() may have updated _lastActivity
     uint32_t nowDim = millis();
     const auto& cfg = ConfigManager::instance().config();
-    if (cfg.display.autoDimSeconds > 0) {
-        uint32_t dimTimeout = cfg.display.autoDimSeconds * 1000;
+    uint32_t dimSeconds = cfg.display.autoDimSeconds;
+    // Auto-dim off would leave a locked screen lit for good after a message or the
+    // 1s hold lights it, so lock_screen_off brings its own timeout.
+    if (dimSeconds == 0 && lockDimRules()) dimSeconds = defaults::AUTO_DIM_SECONDS;
+    if (dimSeconds > 0) {
+        uint32_t dimTimeout = dimSeconds * 1000;
         if (nowDim - _lastActivity > dimTimeout && !_dimmed) {
             Display::instance().setBrightness(cfg.display.dimBrightness);
             if (cfg.display.kbdBacklight) {
@@ -245,6 +249,7 @@ void UIManager::update() {
                 showKeyLockOverlay();
                 LOGLN("[UI] Key lock engaged (auto-dim)");
             }
+            if (lockDimRules()) turnDisplayOff();   // dim_brightness may be > 0
         }
     }
 
@@ -323,23 +328,52 @@ void UIManager::checkWake() {
     }
 
     if (!activity) return;
+    if (lockKeepsDark()) return;   // updateKeyLockToggle() handles the 1s hold
 
-    // Any input resets the dim timer
-    _lastActivity = millis();
-
-    // Wake display if dimmed
-    if (_dimmed) {
-        const auto& dispCfg = ConfigManager::instance().config().display;
-        Display::instance().setBrightness(dispCfg.brightness);
-        if (dispCfg.kbdBacklight) {
-            IInput::instance().setBacklight(dispCfg.kbdBrightness);
-        }
-        _dimmed = false;
+    const bool wasDimmed = _dimmed;
+    wakeDisplay();   // any input also resets the dim timer
+    if (wasDimmed) {
         // Consume the keyboard wake key so it doesn't pass through
         if (!_isLocked && IInput::instance().pollKey() != 0) {
             IInput::instance().clearKey();
         }
     }
+}
+
+void UIManager::wakeDisplay() {
+    _lastActivity = millis();
+    if (!_dimmed) return;
+    const auto& dispCfg = ConfigManager::instance().config().display;
+    Display::instance().setBrightness(dispCfg.brightness);
+    if (dispCfg.kbdBacklight) {
+        IInput::instance().setBacklight(dispCfg.kbdBrightness);
+    }
+    _dimmed = false;
+}
+
+void UIManager::turnDisplayOff() {
+    Display::instance().setBrightness(0);
+    if (ConfigManager::instance().config().display.kbdBacklight) {
+        IInput::instance().setBacklight(0);
+    }
+    _dimmed = true;
+}
+
+bool UIManager::lockKeepsDark() const {
+    if (!ConfigManager::instance().config().security.lockScreenOff) return false;
+    // An alert on top of the PIN lock can be answered without unlocking, so any input
+    // may light it. One the lock engaged over needs the hold first, like the rest.
+    if (_sosMsgbox && _sosAboveLock) return false;
+    return screenLocked();
+}
+
+bool UIManager::lockDimRules() const {
+    return ConfigManager::instance().config().security.lockScreenOff &&
+           (_sosMsgbox || screenLocked());
+}
+
+bool UIManager::screenLocked() const {
+    return _keyLocked || (_isLocked && _pinPurpose == PinPurpose::ScreenUnlock);
 }
 
 void UIManager::loadMainScreen() {
@@ -654,6 +688,7 @@ void UIManager::showSOSAlert(const ConvoId& id, const Message& msg) {
     _sosMsgbox = ModalDialog::show(sosTitleStr, _sosAlertText,
         { t("btn_dismiss"), t("btn_sos_seen") },
         [this](lv_obj_t* dlg, int idx) { (void)dlg; dismissSOSAlert(idx == 1); });
+    _sosAboveLock = _isLocked;   // a key lock is dropped below
     // SOS keeps its distinctive red border over the shared styling.
     lv_obj_set_style_border_color(_sosMsgbox, theme::BATTERY_LOW(), 0);
     lv_obj_set_style_border_width(_sosMsgbox, 3, 0);
@@ -733,6 +768,10 @@ void UIManager::dismissSOSAlert(bool sendReply) {
     if (dispCfgSos.kbdBacklight) {
         IInput::instance().setBacklight(dispCfgSos.kbdBrightness);
     }
+    // The alert may have auto-dimmed meanwhile. Leaving _dimmed set on a lit display
+    // would stop it from ever dimming again while lock_screen_off ignores input.
+    _dimmed = false;
+    _lastActivity = millis();
 
     LOGLN("[UI] SOS alert dismissed");
 }
@@ -1233,6 +1272,10 @@ void UIManager::updateSOSHold() {
         return;
     }
 
+    // The countdown must be visible: with lock_screen_off the hold itself does not
+    // light the display, and a short auto-dim could run out mid-hold.
+    wakeDisplay();
+
     // Show or update countdown label (original styling — T-Deck worked fine
     // with this; T-Watch update-in-place issue is a panel/driver bug we'll
     // tackle separately in 4d, not by restructuring this UI).
@@ -1498,6 +1541,13 @@ void UIManager::checkBatteryAlert() {
 void UIManager::showPinLock(PinPurpose purpose) {
     if (_pinOverlay) return;  // Already showing
 
+    // The PIN prompt replaces a key lock (lock=pin + auto_lock=key: auto-dim engages
+    // the key lock, then the 1 s hold lands here). Leaving _keyLocked set would keep
+    // the T-Deck keyboard suppressed, so the PIN could not be typed, and would block
+    // the SOS hold, with nothing left to clear it: updateKeyLockToggle() returns
+    // early while _isLocked.
+    if (_keyLocked) disengageKeyLock();
+
     _pinPurpose = purpose;
     // _isLocked is set for every purpose on purpose: while any PIN prompt is up we
     // want key shortcuts, the SD/WiFi update prompts and key-lock all suppressed.
@@ -1678,16 +1728,10 @@ uint32_t UIManager::pinWaitRemaining() const {
 }
 
 void UIManager::onPinKey(uint32_t key) {
-    // Wake display on any keypress while locked and dimmed
-    if (_dimmed) {
-        const auto& dispCfg = ConfigManager::instance().config().display;
-        Display::instance().setBrightness(dispCfg.brightness);
-        if (dispCfg.kbdBacklight) {
-            IInput::instance().setBacklight(dispCfg.kbdBrightness);
-        }
-        _dimmed = false;
-    }
-    _lastActivity = millis();
+    // Display kept off while locked: pocket presses must not type into the PIN
+    // field, let alone submit wrong guesses and run up the backoff.
+    if (_dimmed && lockKeepsDark()) return;
+    wakeDisplay();
 
     const auto& cfg = ConfigManager::instance().config();
 
@@ -2525,8 +2569,6 @@ void UIManager::hideKeyLockOverlay() {
 void UIManager::updateKeyLockToggle() {
     const auto& sec = ConfigManager::instance().config().security;
     if (sec.lockMode == "none") return;
-    if (_isLocked) return;  // PIN lock already showing
-
     if (!IInput::instance().isPressed()) {
         _keyLockActioned = false;  // Reset for next hold
         return;
@@ -2534,12 +2576,21 @@ void UIManager::updateKeyLockToggle() {
 
     uint32_t held = IInput::instance().holdDurationMs();
 
+    if (_isLocked) {  // PIN prompt already showing: the hold only lights the display
+        if (!_keyLockActioned && held >= KEY_LOCK_HOLD_MS) {
+            _keyLockActioned = true;
+            wakeDisplay();
+        }
+        return;
+    }
+
     // Already acted this hold — check if we need to cancel a key lock (held into SOS)
     if (_keyLockActioned) {
         if (held >= SOS_HOLD_SHOW_MS && _keyLocked) {
             // User held past 2s — cancel the lock, SOS takes over
             _keyLocked = false;
             hideKeyLockOverlay();
+            wakeDisplay();
         }
         return;
     }
@@ -2548,12 +2599,18 @@ void UIManager::updateKeyLockToggle() {
     if (held >= KEY_LOCK_HOLD_MS) {
         _keyLockActioned = true;
         if (sec.lockMode == "pin" && sec.pinCode.length() >= 4) {
-            // PIN lock takes precedence — show PIN screen
+            // PIN lock takes precedence — show PIN screen. Coming from a key lock the
+            // user wants to unlock, so light it; otherwise this hold is locking.
+            const bool unlocking = _keyLocked;
             showPinLock();
+            if (unlocking)            wakeDisplay();
+            else if (lockKeepsDark()) turnDisplayOff();
         } else if (_keyLocked) {
             disengageKeyLock();
+            wakeDisplay();
         } else {
             engageKeyLock();
+            if (lockKeepsDark()) turnDisplayOff();
         }
     }
 }

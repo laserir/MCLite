@@ -17,13 +17,14 @@ enum class SettingsSection {
 
 // Generic enum/string choice fields rendered by the shared btnmatrix picker.
 enum class ChoiceField { LocationFormat, ShowTelemetry, LocationPrecision, RegionPreset, AdvertInterval, PathHashMode,
-                         PermSettings, OffgridPreset };
+                         PermSettings, OffgridPreset, BatteryText };
 
 // Simple bool config fields toggled by the shared lv_switch callback. The id is
 // stashed in the switch's user_data so one callback maps to the right field.
 enum class BoolField {
     SaveHistory = 1, RequestTelemetry, AutoTelemetry, CannedMessages, AllowMute, ShowHopCount,
-    ShareContact, Reactions, PermConvMgmt, PermCompanion, ColorEmoji, GpsEnabled, Clock12h
+    ShareContact, Reactions, PermConvMgmt, PermCompanion, ColorEmoji, GpsEnabled, Clock12h,
+    LockScreenOff
 };
 
 // Steps in the on-device conversation-add flows (one shared text editor, walked
@@ -224,6 +225,7 @@ private:
     static void permSettingsRowCb(lv_event_t* e);
     static void locFormatRowCb(lv_event_t* e);
     static void showTelemetryRowCb(lv_event_t* e);
+    static void batteryTextRowCb(lv_event_t* e);
     static void locPrecisionRowCb(lv_event_t* e);
     static void regionRowCb(lv_event_t* e);
     static void offgridPresetRowCb(lv_event_t* e);

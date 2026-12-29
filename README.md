@@ -121,8 +121,8 @@ Visit the [MCLite Web Flasher](https://laserir.github.io/MCLite/tools/web-flashe
 Download the latest binary for your board from the [Releases](../../releases) page -- `mclite-v*.bin` for the **T-Deck Plus**, `mclite-watch-v*.bin` for the **T-Watch Ultra** -- and flash with esptool at offset `0x0`:
 
 ```
-esptool.py write_flash 0x0 mclite-v0.4.7.bin          # T-Deck Plus
-esptool.py write_flash 0x0 mclite-watch-v0.4.7.bin    # T-Watch Ultra
+esptool.py write_flash 0x0 mclite-v0.4.8.bin          # T-Deck Plus
+esptool.py write_flash 0x0 mclite-watch-v0.4.8.bin    # T-Watch Ultra
 ```
 
 The T-Watch Ultra has no power switch -- if esptool can't connect, put it in download mode manually: hold **BOOT**, tap **RST**, release **BOOT**.
@@ -287,6 +287,8 @@ To set up a group: use **Fleet Mode** in the Setup Wizard. Add a device for each
     "clock_12h": false,                // Show times as "1:45 PM" instead of "13:45". Default off (24-hour). Applies to every
                                        //   time shown: status bar, chat timestamps, uptime, last charged, room sync. This is
                                        //   display only -- what time it is comes from gps.timezone / gps.clock_offset below.
+    "battery_text": "off",             // Number next to the battery icon: "off" (default), "percent" or "voltage". On the T-Deck the
+                                       //   percentage is estimated from the voltage. Both are always listed in Settings -> Battery.
 
     // Optional custom palettes. Select one by putting its "name" in "theme" above.
     // Each entry starts from "base" (a built-in) and overrides any of the color
@@ -349,6 +351,9 @@ To set up a group: use **Fleet Mode** in the Setup Wizard. Add a device for each
     "lock": "key",                     // "none" = no lock, "key" = key lock (1s hold), "pin" = PIN lock
     "pin_code": "",                    // PIN code (4-8 alphanumeric characters, only for "pin" mode)
     "auto_lock": "key",                // Lock on display dim: "none", "key", "pin" (falls back if unavailable)
+    "lock_screen_off": false,          // Locking turns the display off, and while locked only the 1s hold, SOS alerts and new
+                                       //   messages (except in muted chats) light it -- not touch, keys or trackball movement.
+                                       //   With auto_dim_seconds 0 it goes dark again after 30s. No effect with lock "none". Default off.
     "admin_enabled": true,             // Allow access to the Admin screen (press 0 on T-Deck, side button on
                                        //   T-Watch). Lockable from the device: Settings -> Security -> Lock Admin.
     "admin_pin": ""                    // 4-8 chars, SEPARATE from pin_code above (that unlocks the screen; this
@@ -491,7 +496,7 @@ The T-Deck Plus is keyboard + trackball driven; the T-Watch Ultra is touch drive
 | Icon | Meaning |
 |------|---------|
 | GPS | Green = live fix, amber = last known, gray = no fix, dimmed = GPS disabled. **Tap to open the map** |
-| Battery | Charge level; charging symbol when plugged in |
+| Battery | Charge level; charging symbol when plugged in. Optional percentage or voltage (`display.battery_text`) |
 
 **Map view** (needs offline tiles on the SD card -- see [Map tiles](#map-tiles-optional))
 

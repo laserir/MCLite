@@ -5,7 +5,7 @@
 // All three are #ifndef-guarded so a fork can override them with -D build flags
 // (e.g. -DMCLITE_REPO_OWNER=\"someone\") to self-update from its own GitHub repo.
 #ifndef MCLITE_VERSION
-#define MCLITE_VERSION "0.4.7"
+#define MCLITE_VERSION "0.4.8"
 #endif
 #ifndef MCLITE_REPO_OWNER
 #define MCLITE_REPO_OWNER "laserir"   // GitHub owner for OTA update checks
@@ -26,7 +26,7 @@ constexpr const char* FIRMWARE_VENDOR  = MCLITE_REPO_OWNER "/" MCLITE_REPO_NAME;
 // set the SAME number in each sdcard/mclite/lang/*.json "version". On boot I18n
 // warns (serial) if a loaded lang file's version is older — i.e. it predates the
 // current string set, so some keys will fall back to English.
-constexpr uint16_t LANG_VERSION = 62;   // 0.4.x: + wifi_pick_network
+constexpr uint16_t LANG_VERSION = 63;   // 0.4.8: + battery text, voltage, lock_screen_off
 
 // Device
 constexpr const char* DEVICE_NAME = "MCLite";
@@ -63,6 +63,7 @@ constexpr bool     EMOJI_ENABLED         = true;   // Chat emoji picker on by de
 constexpr bool     COLOR_EMOJI           = true;   // Colour glyphs for the on-device emoji set
 constexpr bool     MENU_BUTTON           = false;  // T-Deck only: status-bar gear -> Admin. Off by default
 constexpr bool     CLOCK_12H             = false;  // 12-hour clock. Off = 24-hour (#50)
+constexpr const char* BATTERY_TEXT       = "off";  // Status-bar battery text: "off", "percent", "voltage" (#70)
 
 // Messaging
 constexpr bool     SAVE_HISTORY          = true;
@@ -113,6 +114,7 @@ constexpr uint8_t  BATTERY_LOW_ALERT_THRESHOLD = 10;
 constexpr const char* LOCK_MODE          = "key";   // "none", "key", "pin"
 constexpr const char* PIN_CODE           = "";
 constexpr const char* AUTO_LOCK          = "key";   // "none", "key", "pin"
+constexpr bool     LOCK_SCREEN_OFF       = false;  // Locked: display stays off until the 1s hold (#69)
 constexpr bool     ADMIN_ENABLED         = true;
 constexpr const char* ADMIN_PIN          = "";     // Re-enables Admin after a lockout; 4-8 chars, empty = unset
 constexpr bool     SCREENSHOTS_ENABLED   = false;  // debug.screenshots — save-screen-to-SD, off by default
